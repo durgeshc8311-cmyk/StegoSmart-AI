@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Embedding Results — StegoSmart AI{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="cyber-card cyber-card-glow p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <span class="badge bg-emerald text-dark fw-bold mb-2 px-3 py-1">
+                        <i class="bi bi-check-circle-fill me-1"></i> EMBEDDING SUCCESSFUL
+                    </span>
+                    <h2 class="display-7 fw-bold text-white mb-1">
+                        Payload Concealed with {{ result.method_name }}
+                    </h2>
+                    <p class="text-muted small mb-0">
+                        Binary framing applied with SSAI header, CRC32 integrity checksum, and 
+                        {% if result.is_encrypted %}AES-256-GCM authenticated encryption.{% else %}plaintext payload framing.{% endif %}
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url_for('download_output_image', filename=result.stego_filename) }}" class="btn btn-cyan fw-bold px-4">
+                        <i class="bi bi-download me-2"></i> Download Stego Image (PNG)
+                    </a>
+                    <a href="{{ url_for('download_report_pdf', report_id=result.report_id) }}" class="btn btn-outline-light px-3">
+                        <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Download PDF Audit Report
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quantitative Metrics Grid -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+        <div class="cyber-card p-3 text-center">
+            <span class="label text-muted small d-block mb-1">Peak Signal-to-Noise Ratio (PSNR)</span>
+            <span class="value fs-3 fw-bold text-emerald cyber-mono">{{ result.quality.psnr_db }} dB</span>
+            <span class="small text-muted d-block mt-1">{% if result.quality.psnr_db >= 40 %}Perceptually Imperceptible{% else %}Minimal Deviation{% endif %}</span>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="cyber-card p-3 text-center">
+            <span class="label text-muted small d-block mb-1">Structural Similarity (SSIM)</span>
+            <span class="value fs-3 fw-bold text-cyan cyber-mono">{{ result.quality.ssim }}</span>
+            <span class="small text-muted d-block mt-1">1.00000 = Identical structure</span>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="cyber-card p-3 text-center">
+            <span class="label text-muted small d-block mb-1">Mean Squared Error (MSE)</span>
+            <span class="value fs-3 fw-bold text-light cyber-mono">{{ result.quality.mse }}</span>
+            <span class="small text-muted d-block mt-1">Total pixel power variance</span>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="cyber-card p-3 text-center">
+            <span class="label text-muted small d-block mb-1">Embedding Execution Latency</span>
+            <span class="value fs-3 fw-bold text-violet cyber-mono">{{ result.execution_time_ms }} ms</span>
+            <span class="small text-muted d-block mt-1">Payload rate: {{ result.embed_info.payload_rate_bpp }} bpp</span>
+        </div>
+    </div>
+</div>
+
+<!-- Visual Comparison: Cover vs Stego vs Difference Map -->
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="cyber-card p-3 h-100">
+            <h6 class="fw-semibold text-light mb-2 d-flex justify-content-between">
+                <span>Original Cover Image</span>
+                <span class="badge bg-secondary">Pre-Embedding</span>
+            </h6>
+            <div class="text-center bg-black rounded p-2 border border-secondary mb-2">
+                <img src="{{ url_for('uploaded_file', filename=result.cover_filename) }}" class="img-fluid rounded" style="max-height: 280px; object-fit: contain;">
+            </div>
+            <div class="small text-muted cyber-mono">
+                {{ result.cover_filename }} ({{ result.dimensions }})
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="cyber-card p-3 h-100">
+            <h6 class="fw-semibold text-light mb-2 d-flex justify-content-between">
+                <span>Stego Output Image</span>
+                <span class="badge bg-cyan text-dark">Modified</span>
+            </h6>
+            <div class="text-center bg-black rounded p-2 border border-secondary mb-2">
+                <img src="{{ url_for('output_file', filename=result.stego_filename) }}" class="img-fluid rounded" style="max-height: 280px; object-fit: contain;">
+            </div>
+            <div class="small text-muted cyber-mono">
+                {{ result.stego_filename }} (Lossless PNG)
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="cyber-card p-3 h-100">
+            <h6 class="fw-semibold text-light mb-2 d-flex justify-content-between">
+                <span>Amplified Difference Map (20x)</span>
+                <span class="badge bg-violet text-white">{{ result.diff_info.modified_ratio_pct }}% altered</span>
+            </h6>
+            <div class="text-center bg-black rounded p-2 border border-secondary mb-2">
+                <img src="{{ url_for('output_file', filename=result.diff_filename) }}" class="img-fluid rounded" style="max-height: 280px; object-fit: contain;">
+            </div>
+            <div class="small text-muted cyber-mono">
+                Max pixel diff: {{ result.diff_info.max_diff }} &nbsp;|&nbsp; Mean diff: {{ result.diff_info.mean_diff }}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Next Action Links -->
+<div class="row g-4">
+    <div class="col-12">
+        <div class="cyber-card p-4">
+            <h5 class="fw-bold text-white mb-3">Verification and Forensic Analysis Options</h5>
+            <div class="d-flex flex-wrap gap-3">
+                <a href="{{ url_for('inspector_page', sample=result.stego_filename) }}" class="btn btn-outline-cyan">
+                    <i class="bi bi-search me-1"></i> Inspect Stego in Steganalysis Laboratory
+                </a>
+                <a href="{{ url_for('extract_page') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-unlock-fill me-1"></i> Verify Extraction of this Image
+                </a>
+                <a href="{{ url_for('analyze_page') }}" class="btn btn-outline-light ms-auto">
+                    <i class="bi bi-arrow-repeat me-1"></i> Perform New Analysis
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

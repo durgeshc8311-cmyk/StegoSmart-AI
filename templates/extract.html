@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}Extract Hidden Message — StegoSmart AI{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Left Column: Extraction Form -->
+    <div class="col-lg-5">
+        <div class="cyber-card p-4 sticky-top" style="top: 85px;">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="fw-bold text-white mb-0 d-flex align-items-center gap-2">
+                    <i class="bi bi-unlock-fill text-cyan"></i> Extraction Terminal
+                </h5>
+                <span class="badge bg-secondary-subtle text-cyan border border-cyan-subtle">Stego Recovery</span>
+            </div>
+
+            <form action="{{ url_for('extract_action') }}" method="POST" enctype="multipart/form-data">
+                <!-- Image Upload -->
+                <div class="mb-3">
+                    <label class="form-label text-light small fw-semibold">Stego Image (PNG / BMP)</label>
+                    <div class="dropzone-container" data-preview-target="extractPreview">
+                        <i class="bi bi-file-earmark-lock2 dropzone-icon"></i>
+                        <h6 class="fw-semibold text-light mb-1">Upload Stego Image to Extract</h6>
+                        <p class="text-muted small mb-2">Requires image embedded via StegoSmart AI framing</p>
+                        <span class="dropzone-filename badge bg-cyan text-dark d-none"></span>
+                        <input type="file" name="stego_file" class="d-none" accept=".png,.bmp">
+                    </div>
+                    <img id="extractPreview" class="img-fluid rounded mt-2 border border-secondary d-none" style="max-height: 180px; object-fit: contain; width: 100%;">
+                </div>
+
+                <!-- Method Selection -->
+                <div class="mb-3">
+                    <label class="form-label text-light small fw-semibold">Steganography Extraction Method</label>
+                    <select name="method_code" class="form-select bg-dark text-light border-secondary">
+                        <option value="auto" selected>Auto-Detect from SSAI Header (Recommended)</option>
+                        <option value="lsbr">M1: LSB Replacement (LSBR)</option>
+                        <option value="lsbm">M2: LSB Matching (LSBM)</option>
+                        <option value="edge_lsb">M3: Adaptive Edge-Based LSB</option>
+                        <option value="pvd">M4: Pixel Value Differencing (PVD)</option>
+                        <option value="opap">M5: Optimal Pixel Adjustment Process (OPAP)</option>
+                        <option value="dct">M6: DCT-Based Steganography</option>
+                        <option value="dwt">M7: DWT-Based Steganography</option>
+                        <option value="iwt">M8: Integer Wavelet Transform (IWT)</option>
+                        <option value="svd">M9: SVD-Based Steganography</option>
+                        <option value="uniward">M10: WOW or UNIWARD</option>
+                    </select>
+                    <div class="form-text text-muted" style="font-size: 0.72rem;">
+                        Auto-detect inspects the binary SSAI magic identifier across all 10 embedding channels.
+                    </div>
+                </div>
+
+                <!-- Decryption Password -->
+                <div class="mb-4">
+                    <label class="form-label text-light small fw-semibold mb-1 d-flex align-items-center gap-1">
+                        <i class="bi bi-key-fill text-cyan"></i> Decryption Password (If Encrypted)
+                    </label>
+                    <div class="input-group">
+                        <input type="password" name="password" id="extractPassword" class="form-control bg-dark text-light border-secondary" placeholder="Leave blank if unencrypted">
+                        <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="extractPassword">
+                            <i class="bi bi-eye-fill"></i>
+                        </button>
+                    </div>
+                    <div class="form-text text-muted" style="font-size: 0.72rem;">
+                        Required only if the sender applied AES-256-GCM encryption during embedding.
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-cyan w-100 py-2 fw-bold shadow">
+                    <i class="bi bi-unlock-fill me-2"></i> Extract & Verify Secret Payload
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Right Column: Extracted Message & Metadata -->
+    <div class="col-lg-7">
+        {% if extraction_result %}
+            <div class="cyber-card cyber-card-glow p-4 mb-4 border-emerald">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <span class="badge bg-emerald text-dark fw-bold mb-1 px-3 py-1">
+                            <i class="bi bi-check2-circle me-1"></i> PAYLOAD EXTRACTED & VERIFIED
+                        </span>
+                        <h4 class="fw-bold text-white mb-0">
+                            {% if extraction_result.is_image %}
+                                Recovered Secret Image (Image-in-Image)
+                            {% else %}
+                                Decoded Secret Content
+                            {% endif %}
+                        </h4>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-secondary cyber-mono">{{ extraction_result.meta.method_name }}</span>
+                    </div>
+                </div>
+
+                <!-- Integrity & Security Badges -->
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge bg-dark border border-secondary text-cyan">
+                        <i class="bi bi-patch-check-fill text-cyan me-1"></i> CRC32 Verified
+                    </span>
+                    <span class="badge bg-dark border border-secondary text-emerald">
+                        <i class="bi bi-shield-check text-emerald me-1"></i> SHA-256 Validated
+                    </span>
+                    {% if extraction_result.meta.is_encrypted %}
+                        <span class="badge bg-dark border border-secondary text-emerald">
+                            <i class="bi bi-shield-fill-check text-emerald me-1"></i> AES-256-GCM Authenticated
+                        </span>
+                    {% else %}
+                        <span class="badge bg-dark border border-secondary text-secondary">
+                            <i class="bi bi-shield-slash me-1"></i> Unencrypted Payload
+                        </span>
+                    {% endif %}
+                    <span class="badge bg-dark border border-secondary text-muted cyber-mono">
+                        {{ extraction_result.meta.payload_length_bytes }} Bytes
+                    </span>
+                    <span class="badge bg-dark border border-secondary text-muted cyber-mono">
+                        Latency: {{ extraction_result.execution_time_ms }} ms
+                    </span>
+                </div>
+
+                <!-- SHA-256 Checksum Display (Academic Algorithm 2 requirement) -->
+                {% if extraction_result.sha256 %}
+                    <div class="p-2 mb-3 rounded bg-black border border-secondary">
+                        <small class="text-muted d-block" style="font-size: 0.72rem;">CRYPTOGRAPHIC PAYLOAD INTEGRITY HASH (SHA-256):</small>
+                        <code class="cyber-mono text-cyan" style="font-size: 0.78rem; word-break: break-all;">{{ extraction_result.sha256 }}</code>
+                    </div>
+                {% endif %}
+
+                <!-- Recovered Payload: Image or Text -->
+                {% if extraction_result.is_image %}
+                    <!-- Recovered Image Preview Card -->
+                    <div class="mb-3 text-center p-3 rounded bg-black border border-emerald">
+                        <span class="badge bg-emerald-subtle text-emerald border border-emerald mb-2">Recovered Secret PNG Image</span>
+                        <div>
+                            <img src="{{ extraction_result.image_url }}" class="img-fluid rounded border border-secondary shadow" style="max-height: 280px; object-fit: contain;">
+                        </div>
+                    </div>
+                    <!-- Action Buttons for Image -->
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="{{ extraction_result.image_url }}" download="extracted_secret_image.png" class="btn btn-sm btn-cyan fw-bold">
+                            <i class="bi bi-download me-1"></i> Download Recovered Image (.png)
+                        </a>
+                        <a href="{{ extraction_result.image_url }}" target="_blank" class="btn btn-sm btn-outline-light">
+                            <i class="bi bi-box-arrow-up-right me-1"></i> View Full Resolution
+                        </a>
+                    </div>
+                {% else %}
+                    <!-- Recovered Message Viewer -->
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-semibold">Extracted Message Text:</label>
+                        <div class="position-relative">
+                            <textarea id="recoveredMessageText" rows="6" class="form-control cyber-mono bg-black text-emerald border-secondary" readonly>{{ extraction_result.message_text }}</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons for Text -->
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-sm btn-cyan" onclick="copyTextToClipboard('recoveredMessageText', this)">
+                            <i class="bi bi-clipboard me-1"></i> Copy to Clipboard
+                        </button>
+                        <a href="data:text/plain;charset=utf-8,{{ extraction_result.message_text|urlencode }}" download="extracted_secret_message.txt" class="btn btn-sm btn-outline-light">
+                            <i class="bi bi-download me-1"></i> Download Plaintext (.txt)
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Technical Extraction Metadata Card -->
+            <div class="cyber-card p-4">
+                <h5 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-info-circle text-cyan"></i> Extraction Telemetry & Verification
+                </h5>
+                <ul class="list-unstyled small text-muted mb-0 vstack gap-2">
+                    <li><b>Stego File:</b> <span class="cyber-mono text-light">{{ extraction_result.filename }}</span></li>
+                    <li><b>Detected Method ID:</b> <span class="cyber-mono text-cyan">{{ extraction_result.meta.method_id }} ({{ extraction_result.meta.method_name }})</span></li>
+                    <li><b>Raw Payload Length:</b> <span class="cyber-mono text-light">{{ extraction_result.meta.raw_payload_bytes }} bytes</span></li>
+                    <li><b>Integrity Status:</b> <span class="text-emerald fw-semibold">Valid (CRC32 Checksum Passed without modification)</span></li>
+                    <li><b>Extraction Reversibility:</b> <span class="text-light">100% Bit-Exact Recovery</span></li>
+                </ul>
+            </div>
+        {% else %}
+            <!-- Empty State -->
+            <div class="cyber-card p-5 text-center h-100 d-flex flex-column justify-content-center align-items-center">
+                <i class="bi bi-unlock display-1 text-cyan opacity-25 mb-3"></i>
+                <h4 class="fw-bold text-white mb-2">No Stego Image Processed</h4>
+                <p class="text-muted small max-w-md mb-0" style="max-width: 420px;">
+                    Upload a stego image generated by StegoSmart AI on the left, enter password if encrypted, 
+                    and extract the concealed message with bit-exact integrity verification.
+                </p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

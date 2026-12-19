@@ -1,0 +1,446 @@
+{% extends "base.html" %}
+
+{% block title %}ML Steganalysis Benchmark & XAI Studio — StegoSmart AI{% endblock %}
+
+{% block head %}
+<style>
+.ref-row {
+    background: rgba(34, 211, 238, 0.08) !important;
+    border-left: 3px solid #22d3ee;
+}
+.test-card {
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.test-card:hover {
+    transform: translateY(-2px);
+    border-color: #22d3ee !important;
+}
+.shap-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: #0284c7;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="cyber-card cyber-card-glow p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <span class="badge bg-violet text-white mb-2 px-3 py-1">ACADEMIC RESEARCH & MACHINE LEARNING</span>
+                    <h2 class="display-7 fw-bold text-white mb-1">ML Steganalysis Benchmark & Explainable-AI Studio</h2>
+                    <p class="text-secondary small mb-0">
+                        Presents the complete research benchmark from <em>LSB Image Steganography: Steganalysis with Machine Learning and Explainable AI</em>.
+                        Includes 13 classifiers leave-one-image-out validation (Table VII), 11-feature space (Table VI), TreeSHAP attributions,
+                        feature ablation (Table VIII), live 10-method experimental comparisons, and the 6-test security validation suite (Table V).
+                    </p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="#tableVII" class="btn btn-xs btn-outline-cyan"><i class="bi bi-table me-1"></i> 13 Classifiers</a>
+                    <a href="#tableVI" class="btn btn-xs btn-outline-violet"><i class="bi bi-diagram-3 me-1"></i> 11 Features & SHAP</a>
+                    <a href="#secTests" class="btn btn-xs btn-outline-emerald"><i class="bi bi-shield-check me-1"></i> Security Tests</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 1: Security Tests Suite (Table V from Paper) -->
+<div class="row g-4 mb-4" id="secTests">
+    <div class="col-12">
+        <div class="cyber-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div>
+                    <span class="badge bg-emerald-subtle text-emerald border border-emerald px-2 py-1 mb-1">TABLE V VERIFICATION</span>
+                    <h4 class="fw-bold text-white mb-0 d-flex align-items-center gap-2">
+                        <i class="bi bi-shield-check text-emerald"></i> Academic Security & Integrity Test Suite
+                    </h4>
+                </div>
+                <button type="button" class="btn btn-sm btn-cyan" id="runSecTestsBtn" onclick="runLiveSecurityTests()">
+                    <i class="bi bi-arrow-repeat me-1"></i> Run Security Tests Live
+                </button>
+            </div>
+            <p class="text-muted small mb-3">
+                Validates the 6 fundamental security, integrity, and corruption-handling constraints evaluated in Section VIII-C and Table V of the paper.
+            </p>
+
+            <div class="row g-3" id="secTestsGrid">
+                {% for test in security_results %}
+                    <div class="col-md-6 col-lg-4">
+                        <div class="cyber-card test-card p-3 h-100 bg-dark border border-secondary rounded">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="badge bg-secondary cyber-mono">Test #{{ test.test_num }}</span>
+                                <span class="badge bg-success-subtle text-success border border-success test-badge">
+                                    <i class="bi bi-check-circle-fill me-1"></i> {{ test.status }}
+                                </span>
+                            </div>
+                            <h6 class="fw-bold text-white mb-1">{{ test.name }}</h6>
+                            <p class="text-secondary small mb-2" style="font-size: 0.78rem;">{{ test.details }}</p>
+                            <div class="text-muted small cyber-mono" style="font-size: 0.7rem;">
+                                Latency: <span class="text-cyan">{{ test.latency_ms }} ms</span>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 2: Table VII: 13-Classifier Benchmark -->
+<div class="row g-4 mb-4" id="tableVII">
+    <div class="col-12">
+        <div class="cyber-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div>
+                    <span class="badge bg-cyan-subtle text-cyan border border-cyan px-2 py-1 mb-1">TABLE VII FROM RESEARCH PAPER</span>
+                    <h4 class="fw-bold text-white mb-0 d-flex align-items-center gap-2">
+                        <i class="bi bi-trophy-fill text-amber"></i> Thirteen Classifiers Steganalysis Benchmark
+                    </h4>
+                    <small class="text-muted">Leave-One-Image-Out Cross-Validation (Mean ± SD over 9 Folds; 1,080 Samples: 540 Cover, 540 Stego)</small>
+                </div>
+                <div class="badge bg-dark border border-secondary text-cyan px-3 py-2 cyber-mono">
+                    Reference: Random Forest (78.2% F1, 0.844 AUC)
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table cyber-table align-middle small mb-0">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Classifier</th>
+                            <th>Family</th>
+                            <th>Accuracy</th>
+                            <th>Precision</th>
+                            <th>Recall</th>
+                            <th>Specificity</th>
+                            <th>F1-Score ↑</th>
+                            <th>ROC-AUC (Fold) ↑</th>
+                            <th>ROC-AUC (Pooled)</th>
+                            <th>Train (s)</th>
+                            <th>Pred (ms)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in classifiers_13 %}
+                            <tr class="{% if c.is_reference %}ref-row{% endif %}">
+                                <td>
+                                    {% if c.rank == 1 %}
+                                        <span class="badge bg-warning text-dark fw-bold">#1</span>
+                                    {% elif c.rank <= 3 %}
+                                        <span class="badge bg-cyan text-dark fw-bold">#{{ c.rank }}</span>
+                                    {% else %}
+                                        <span class="cyber-mono text-muted">#{{ c.rank }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="fw-bold text-light">{{ c.name }}</span>
+                                    {% if c.is_reference %}
+                                        <span class="badge bg-cyan text-dark ms-1" style="font-size: 0.65rem;">GUI Reference</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-secondary small">{{ c.category }}</td>
+                                <td class="cyber-mono">{{ (c.accuracy * 100)|round(1) }}%</td>
+                                <td class="cyber-mono text-cyan">{{ c.precision }}</td>
+                                <td class="cyber-mono text-emerald">{{ c.recall }}</td>
+                                <td class="cyber-mono text-muted">{{ c.specificity }}</td>
+                                <td class="cyber-mono fw-bold text-emerald">{{ c.f1 }} <small class="text-muted">±{{ c.f1_sd }}</small></td>
+                                <td class="cyber-mono fw-bold text-cyan">{{ c.auc_fold_mean }} <small class="text-muted">±{{ c.auc_sd }}</small></td>
+                                <td class="cyber-mono">{{ c.auc_pooled }}</td>
+                                <td class="cyber-mono text-muted">{{ c.train_time_s }}s</td>
+                                <td class="cyber-mono text-muted">{{ c.pred_time_ms }} ms</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-2 text-muted small" style="font-size: 0.75rem;">
+                <i class="bi bi-info-circle me-1"></i> <strong>Key Paper Takeaway:</strong> Random Forest achieved the highest F1-score (0.782) and fold AUC (0.844) among all 13 classifiers, validating its deployment inside StegoSmart AI. Gradient boosting models (LightGBM, XGBoost, CatBoost) delivered fastest prediction latency (0.01-0.02 ms).
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 3: Table VI & XAI: 11 Features + TreeSHAP Attributions -->
+<div class="row g-4 mb-4" id="tableVI">
+    <!-- Left: 11 Features Table -->
+    <div class="col-lg-7">
+        <div class="cyber-card p-4 h-100">
+            <span class="badge bg-violet-subtle text-violet border border-violet px-2 py-1 mb-1">TABLE VI & SECTION X-B</span>
+            <h5 class="fw-bold text-white mb-2 d-flex align-items-center gap-2">
+                <i class="bi bi-diagram-3-fill text-cyan"></i> 11 Steganalysis Features & TreeSHAP Attribution
+            </h5>
+            <p class="text-muted small mb-3">
+                Features extracted across all three color channels. TreeSHAP values reveal that two features govern over <strong>53%</strong> of classification decisions.
+            </p>
+
+            <div class="vstack gap-2">
+                {% for f in features_11 %}
+                    <div class="p-2 rounded bg-black border border-secondary">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <div>
+                                <span class="fw-bold text-light small">{{ f.name }}</span>
+                                <code class="cyber-mono text-secondary ms-1" style="font-size: 0.72rem;">({{ f.symbol }})</code>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-cyan text-dark cyber-mono">{{ f.shap_pct }}% SHAP</span>
+                                <small class="text-muted cyber-mono ms-1">|ϕ|={{ f.shap_importance }}</small>
+                            </div>
+                        </div>
+                        <div class="progress progress-cyber mb-1" style="height: 5px;">
+                            <div class="progress-bar" style="width: {{ f.shap_pct * 3.5 }}%"></div>
+                        </div>
+                        <div class="text-secondary small" style="font-size: 0.72rem;">{{ f.definition }}</div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Table VIII Ablation + XAI Insights -->
+    <div class="col-lg-5">
+        <div class="cyber-card p-4 h-100">
+            <span class="badge bg-amber-subtle text-amber border border-amber px-2 py-1 mb-1">TABLE VIII</span>
+            <h5 class="fw-bold text-white mb-2 d-flex align-items-center gap-2">
+                <i class="bi bi-pie-chart-fill text-amber"></i> Feature-Subset Ablation Study
+            </h5>
+            <p class="text-muted small mb-3">
+                ROC-AUC / F1-Score on leave-one-image-out validation demonstrating that spatial autocorrelation and Chi-Square are critical for detecting sequential LSB.
+            </p>
+
+            <div class="table-responsive mb-4">
+                <table class="table cyber-table align-middle small mb-0" style="font-size: 0.76rem;">
+                    <thead>
+                        <tr>
+                            <th>Subset</th>
+                            <th>RF (AUC/F1)</th>
+                            <th>XGBoost</th>
+                            <th>LogReg</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ab in ablation_data %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold text-light">{{ ab.subset }}</div>
+                                    <div class="text-muted" style="font-size: 0.68rem;">{{ ab.description }}</div>
+                                </td>
+                                <td class="cyber-mono text-cyan fw-bold">{{ ab.rf_auc }} / {{ ab.rf_f1 }}</td>
+                                <td class="cyber-mono text-emerald">{{ ab.xgb_auc }} / {{ ab.xgb_f1 }}</td>
+                                <td class="cyber-mono">{{ ab.logreg_auc }} / {{ ab.logreg_f1 }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- XAI Methods Explanation Card -->
+            <div class="p-3 rounded bg-dark border border-secondary">
+                <h6 class="fw-bold text-light small mb-2 d-flex align-items-center gap-1">
+                    <i class="bi bi-lightbulb-fill text-warning"></i> Explainable-AI (XAI) Methods Summary
+                </h6>
+                <ul class="list-unstyled small text-secondary vstack gap-2 mb-0" style="font-size: 0.74rem;">
+                    <li>
+                        <strong class="text-light">1. TreeSHAP:</strong> Exact Shapley additive attributions computed on held-out folds. First-quarter row autocorrelation dominates because raster embedding modifies the top rows first.
+                    </li>
+                    <li>
+                        <strong class="text-light">2. Permutation Importance:</strong> Evaluated drop in ROC-AUC when each held-out feature is shuffled across 5 repeats for all 13 classifiers.
+                    </li>
+                    <li>
+                        <strong class="text-light">3. LIME:</strong> Local linear surrogates with 2,000 perturbations per sample confirming individual pixel-cluster influences.
+                    </li>
+                    <li>
+                        <strong class="text-light">4. Deletion Curve:</strong> Sequentially replacing top-k SHAP features with training means collapses detection AUC faster than random deletion.
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 4: Live Side-by-Side 10-Method Benchmark Runner -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="cyber-card p-4 h-100">
+            <h5 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-speedometer2 text-cyan"></i> Live 10-Method Benchmark
+            </h5>
+            <p class="text-muted small mb-3">
+                Executes all <strong class="text-cyan">10 steganography methods (M1–M10)</strong> on the chosen sample image, recording exact physical measurements
+                (MSE, PSNR, SSIM, embed latency, extract latency, and bit-recovery success).
+            </p>
+
+            <form action="{{ url_for('run_benchmark_action') }}" method="POST">
+                <div class="mb-3">
+                    <label class="form-label text-light small fw-semibold">Select Test Image</label>
+                    <select name="benchmark_sample" class="form-select bg-dark text-light border-secondary">
+                        <option value="sample_natural_texture.png" selected>Sample: Natural Texture (512x512)</option>
+                        <option value="sample_smooth_gradient.png">Sample: Smooth Gradient (512x512)</option>
+                        <option value="sample_geometric_edges.png">Sample: Geometric Edges (512x512)</option>
+                        <option value="sample_high_entropy.png">Sample: High Entropy (512x512)</option>
+                    </select>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label text-light small fw-semibold">Benchmark Payload Size</label>
+                    <select name="payload_size_bytes" class="form-select bg-dark text-light border-secondary">
+                        <option value="64">64 Bytes (Tiny text / key)</option>
+                        <option value="256" selected>256 Bytes (Standard short message)</option>
+                        <option value="800">800 Bytes (Paragraph / JSON)</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-cyan w-100 py-2 fw-bold">
+                    <i class="bi bi-play-fill me-1"></i> Run Side-by-Side Comparison Test
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Active RF Model Card -->
+    <div class="col-lg-7">
+        <div class="cyber-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <h5 class="fw-bold text-white mb-0 d-flex align-items-center gap-2">
+                    <i class="bi bi-cpu-fill text-violet"></i> Scikit-Learn Production Ensemble Model
+                </h5>
+                <span class="badge bg-success-subtle text-success border border-success">Trained &amp; Validated</span>
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <div class="metric-pill">
+                        <span class="label">Architecture</span>
+                        <span class="value fs-6 text-light">RandomForestClassifier</span>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="metric-pill">
+                        <span class="label">Validation Accuracy</span>
+                        <span class="value fs-6 text-emerald">{{ (ml_info.accuracy * 100)|round(1) }}%</span>
+                    </div>
+                </div>
+            </div>
+
+            <h6 class="fw-semibold text-light small mb-2">Live Model Feature Weights</h6>
+            <div class="vstack gap-2">
+                {% for f_name, f_val in ml_info.feature_importances.items() %}
+                    <div>
+                        <div class="d-flex justify-content-between small text-muted">
+                            <span class="cyber-mono">{{ f_name }}</span>
+                            <span class="cyber-mono text-cyan">{{ (f_val * 100)|round(1) }}%</span>
+                        </div>
+                        <div class="progress progress-cyber" style="height: 5px;">
+                            <div class="progress-bar" style="width: {{ f_val * 100 }}%"></div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Live Benchmark Results Table (if run) -->
+{% if benchmark_results %}
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="cyber-card p-4">
+            <h5 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-table text-cyan"></i> Measured Experimental Benchmark Results
+            </h5>
+            <div class="table-responsive">
+                <table class="table cyber-table align-middle small mb-0">
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>Method</th>
+                            <th>Domain</th>
+                            <th>MSE ↓</th>
+                            <th>PSNR (dB) ↑</th>
+                            <th>SSIM ↑</th>
+                            <th>Embed ms ↓</th>
+                            <th>Extract ms ↓</th>
+                            <th>Recovery</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in benchmark_results %}
+                            <tr {% if row.error %}class="table-danger opacity-75"{% endif %}>
+                                <td><span class="badge bg-dark border border-secondary cyber-mono">{{ row.method_num }}</span></td>
+                                <td class="fw-bold text-light">{{ row.method_name }}</td>
+                                <td class="text-muted small">{{ row.domain }}</td>
+                                <td class="cyber-mono text-warning">{{ row.mse }}</td>
+                                <td class="cyber-mono {% if row.psnr > 60 %}text-emerald{% elif row.psnr > 40 %}text-warning{% else %}text-danger{% endif %} fw-bold">{{ row.psnr }} dB</td>
+                                <td class="cyber-mono text-cyan">{{ row.ssim }}</td>
+                                <td class="cyber-mono">{{ row.embed_time_ms }} ms</td>
+                                <td class="cyber-mono">{{ row.extract_time_ms }} ms</td>
+                                <td>
+                                    {% if row.error %}
+                                        <span class="badge bg-warning-subtle text-warning" title="{{ row.error }}">
+                                            <i class="bi bi-exclamation-triangle me-1"></i> Error
+                                        </span>
+                                    {% elif row.recovery_exact %}
+                                        <span class="badge bg-success-subtle text-success">
+                                            <i class="bi bi-check2-circle me-1"></i> 100% Bit-Exact
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-danger-subtle text-danger">Corrupted</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+function runLiveSecurityTests() {
+    const btn = document.getElementById('runSecTestsBtn');
+    const origText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Running Tests...';
+
+    fetch('/benchmark/security_tests', { method: 'POST' })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success && data.tests) {
+                const grid = document.getElementById('secTestsGrid');
+                let html = '';
+                data.tests.forEach(t => {
+                    html += `
+                        <div class="col-md-6 col-lg-4">
+                            <div class="cyber-card test-card p-3 h-100 bg-dark border border-secondary rounded">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <span class="badge bg-secondary cyber-mono">Test #${t.test_num}</span>
+                                    <span class="badge bg-success-subtle text-success border border-success test-badge">
+                                        <i class="bi bi-check-circle-fill me-1"></i> ${t.status}
+                                    </span>
+                                </div>
+                                <h6 class="fw-bold text-white mb-1">${t.name}</h6>
+                                <p class="text-secondary small mb-2" style="font-size: 0.78rem;">${t.details}</p>
+                                <div class="text-muted small cyber-mono" style="font-size: 0.7rem;">
+                                    Latency: <span class="text-cyan">${t.latency_ms} ms</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                grid.innerHTML = html;
+            }
+        })
+        .catch(err => alert('Failed to run security tests: ' + err))
+        .finally(() => {
+            btn.disabled = false;
+            btn.innerHTML = origText;
+        });
+}
+</script>
+{% endblock %}

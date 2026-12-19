@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.sqlite3
+*.log
+
+# Sensitive or temporary upload/output artifacts
+uploads/*
+!uploads/samples/
+outputs/*
+!outputs/.gitkeep
+reports/*
+!reports/.gitkeep
+data/*.db
+data/*.sqlite
+
+.vscode/
+.idea/
+venv/
+env/

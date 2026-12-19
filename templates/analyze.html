@@ -1,0 +1,497 @@
+{% extends "base.html" %}
+
+{% block title %}Analyze & Recommend — StegoSmart AI{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Left Column: Input Form (Image, Message, Priorities) -->
+    <div class="col-lg-5">
+        <div class="cyber-card p-4 sticky-top" style="top: 85px;">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="fw-bold text-white mb-0 d-flex align-items-center gap-2">
+                    <i class="bi bi-sliders text-cyan"></i> Analysis Configuration
+                </h5>
+                <span class="badge bg-secondary-subtle text-cyan border border-cyan-subtle">Step 1 of 2</span>
+            </div>
+
+            <form action="{{ url_for('analyze_action') }}" method="POST" enctype="multipart/form-data" id="analyzeForm">
+                <input type="hidden" name="sample_name" id="selectedSampleInput" value="">
+
+                <!-- 1. Image Upload Dropzone -->
+                <div class="mb-3">
+                    <label class="form-label text-light small fw-semibold">Cover Image (Lossless PNG / BMP)</label>
+                    <div class="dropzone-container" data-preview-target="imagePreview">
+                        <i class="bi bi-cloud-arrow-up dropzone-icon"></i>
+                        <h6 class="fw-semibold text-light mb-1">Drag & Drop Image or Click to Browse</h6>
+                        <p class="text-muted small mb-2">Supports PNG, BMP (Max 25MB)</p>
+                        <span class="dropzone-filename badge bg-cyan text-dark d-none"></span>
+                        <input type="file" name="image_file" class="d-none" accept=".png,.bmp,.jpg,.jpeg,.webp">
+                    </div>
+                    <img id="imagePreview" src="{% if result and result.image_url %}{{ result.image_url }}{% endif %}" class="img-fluid rounded mt-2 border border-secondary {% if not result or not result.image_url %}d-none{% endif %}" style="max-height: 180px; object-fit: contain; width: 100%;">
+                </div>
+
+                <!-- Fast Sample Selector -->
+                <div class="mb-3">
+                    <label class="form-label text-muted small">Or test with instant synthetic sample:</label>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-xs btn-outline-secondary select-sample-btn" data-sample="sample_natural_texture" data-url="{{ url_for('uploaded_sample', filename='sample_natural_texture.png') }}">
+                            <i class="bi bi-image me-1"></i> Natural Texture
+                        </button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary select-sample-btn" data-sample="sample_smooth_gradient" data-url="{{ url_for('uploaded_sample', filename='sample_smooth_gradient.png') }}">
+                            <i class="bi bi-palette me-1"></i> Smooth Gradient
+                        </button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary select-sample-btn" data-sample="sample_geometric_edges" data-url="{{ url_for('uploaded_sample', filename='sample_geometric_edges.png') }}">
+                            <i class="bi bi-pentagon me-1"></i> Geometric Edges
+                        </button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary select-sample-btn" data-sample="sample_high_entropy" data-url="{{ url_for('uploaded_sample', filename='sample_high_entropy.png') }}">
+                            <i class="bi bi-shuffle me-1"></i> High Entropy
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. Secret Payload Mode & Input -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label text-light small fw-semibold mb-0">Secret Payload Type</label>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <input type="radio" class="btn-check" name="payload_type" id="typeText" value="text" {% if not form_data or form_data.payload_type != 'image' %}checked{% endif %} onchange="togglePayloadType('text')">
+                            <label class="btn btn-outline-cyan" for="typeText"><i class="bi bi-file-text me-1"></i> Text Message</label>
+                            <input type="radio" class="btn-check" name="payload_type" id="typeImage" value="image" {% if form_data and form_data.payload_type == 'image' %}checked{% endif %} onchange="togglePayloadType('image')">
+                            <label class="btn btn-outline-cyan" for="typeImage"><i class="bi bi-image me-1"></i> Secret Image</label>
+                        </div>
+                    </div>
+
+                    <!-- Text input block -->
+                    <div id="textPayloadBlock" {% if form_data and form_data.payload_type == 'image' %}style="display:none;"{% endif %}>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="text-secondary small">Message Payload:</span>
+                            <span class="text-muted small">
+                                <span id="charCount" class="cyber-mono text-cyan">0</span> chars (<span id="byteCount" class="cyber-mono text-cyan">0</span> bytes)
+                            </span>
+                        </div>
+                        <textarea name="message_text" id="messageTextInput" rows="4" class="form-control cyber-mono bg-dark text-light border-secondary message-input-counter" data-char-target="charCount" data-byte-target="byteCount" placeholder="Enter secret message to conceal...">{% if form_data and form_data.message_text %}{{ form_data.message_text }}{% else %}CONFIDENTIAL INTELLIGENCE: Operation Alpha commences at 0400Z. Route coordinates 38.8977° N, 77.0365° W. Authenticate with challenge key 0x9B2A.{% endif %}</textarea>
+                    </div>
+
+                    <!-- Secret Image input block (Image-in-Image) -->
+                    <div id="imagePayloadBlock" {% if not form_data or form_data.payload_type != 'image' %}style="display:none;"{% endif %}>
+                        <label class="form-label text-secondary small mb-1">Upload Secret Image (to hide inside cover):</label>
+                        <input type="file" name="secret_image_file" class="form-control bg-dark text-light border-secondary form-control-sm" accept=".png,.jpg,.jpeg,.bmp">
+                        <small class="text-muted d-block mt-1">Secret image will be serialized to PNG bytes with SHA-256 integrity digest (as described in paper Algorithm 1).</small>
+                        {% if form_data and form_data.secret_preview_url %}
+                            <div class="mt-2 p-2 bg-black rounded border border-secondary text-center">
+                                <span class="badge bg-secondary mb-1">Current Secret Image</span>
+                                <img src="{{ form_data.secret_preview_url }}" class="img-fluid rounded" style="max-height: 100px;">
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <script>
+                function togglePayloadType(type) {
+                    const textBlock = document.getElementById('textPayloadBlock');
+                    const imgBlock = document.getElementById('imagePayloadBlock');
+                    if (type === 'image') {
+                        textBlock.style.display = 'none';
+                        imgBlock.style.display = 'block';
+                    } else {
+                        textBlock.style.display = 'block';
+                        imgBlock.style.display = 'none';
+                    }
+                }
+                </script>
+
+                <!-- 3. Optional AES-256-GCM Encryption Password -->
+                <div class="mb-3">
+                    <label class="form-label text-light small fw-semibold mb-1 d-flex align-items-center gap-1">
+                        <i class="bi bi-shield-lock-fill text-cyan"></i> Optional AES-256-GCM Encryption Password
+                    </label>
+                    <div class="input-group">
+                        <input type="password" name="password" id="embedPassword" class="form-control bg-dark text-light border-secondary" placeholder="Leave blank for unencrypted steganography" value="{% if form_data %}{{ form_data.password or '' }}{% endif %}">
+                        <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="embedPassword">
+                            <i class="bi bi-eye-fill"></i>
+                        </button>
+                    </div>
+                    <div class="form-text text-muted" style="font-size: 0.72rem;">
+                        <b>Security Distinction:</b> Encryption scrambles message contents; steganography conceals existence.
+                    </div>
+                </div>
+
+                <!-- 4. User Priorities & Requirements -->
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label text-light small fw-semibold">Primary Priority</label>
+                        <select name="primary_priority" class="form-select form-select-sm bg-dark text-light border-secondary">
+                            <option value="detectability" {% if not form_data or form_data.primary_priority == 'detectability' %}selected{% endif %}>Lower Detectability (Security)</option>
+                            <option value="quality" {% if form_data and form_data.primary_priority == 'quality' %}selected{% endif %}>Better Image Quality (PSNR)</option>
+                            <option value="capacity" {% if form_data and form_data.primary_priority == 'capacity' %}selected{% endif %}>Maximum Capacity</option>
+                            <option value="robustness" {% if form_data and form_data.primary_priority == 'robustness' %}selected{% endif %}>Robustness against transforms</option>
+                            <option value="speed" {% if form_data and form_data.primary_priority == 'speed' %}selected{% endif %}>Fast Execution Speed</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label text-light small fw-semibold">Secondary Priority</label>
+                        <select name="secondary_priority" class="form-select form-select-sm bg-dark text-light border-secondary">
+                            <option value="quality" {% if not form_data or form_data.secondary_priority == 'quality' %}selected{% endif %}>Better Image Quality</option>
+                            <option value="detectability" {% if form_data and form_data.secondary_priority == 'detectability' %}selected{% endif %}>Lower Detectability</option>
+                            <option value="capacity" {% if form_data and form_data.secondary_priority == 'capacity' %}selected{% endif %}>Maximum Capacity</option>
+                            <option value="robustness" {% if form_data and form_data.secondary_priority == 'robustness' %}selected{% endif %}>Robustness</option>
+                            <option value="speed" {% if form_data and form_data.secondary_priority == 'speed' %}selected{% endif %}>Speed</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Transform robustness checkbox -->
+                <div class="form-check mb-4">
+                    <input class="form-check-input" type="checkbox" name="strict_compression_robustness" id="chkStrict" value="1" {% if form_data and form_data.strict_compression_robustness %}checked{% endif %}>
+                    <label class="form-check-label text-secondary small" for="chkStrict">
+                        Strictly require frequency-domain transform robustness (Eliminates pure spatial LSB)
+                    </label>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" class="btn btn-cyan w-100 py-2 fw-bold shadow">
+                    <i class="bi bi-cpu-fill me-2"></i> Run Image Analysis & Recommendation Engine
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Right Column: Results & Recommendation Display -->
+    <div class="col-lg-7">
+        {% if result %}
+            <!-- Top Recommendation Card -->
+            {% set top = result.top_recommendation %}
+            <div class="cyber-card cyber-card-glow p-4 mb-4 border-cyan">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <span class="badge cyber-badge-ai mb-1 px-2 py-1">RANK #1 RECOMMENDATION</span>
+                        <h3 class="fw-bold text-white mb-0">{{ top.method_name }}</h3>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-cyan text-dark fs-5 fw-bold px-3 py-2 cyber-mono">
+                            {{ top.composite_score }} <span class="fs-6">/ 100</span>
+                        </span>
+                        <div class="text-muted small mt-1">Composite Score</div>
+                    </div>
+                </div>
+
+                <!-- Core Rationale Paragraph -->
+                <div class="explanation-box my-3">
+                    <p class="text-light mb-0 small leading-relaxed">
+                        {{ result.explanation.why_selected }}
+                    </p>
+                </div>
+
+                <!-- Component Scores Breakdown Grid -->
+                <div class="row g-2 mb-3">
+                    <div class="col">
+                        <div class="metric-pill text-center">
+                            <span class="label">Capacity</span>
+                            <span class="value text-cyan">{{ top.component_scores.capacity }}</span>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="metric-pill text-center">
+                            <span class="label">Quality</span>
+                            <span class="value text-emerald">{{ top.component_scores.quality }}</span>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="metric-pill text-center">
+                            <span class="label">Detect. Resist</span>
+                            <span class="value text-violet">{{ top.component_scores.detectability }}</span>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="metric-pill text-center">
+                            <span class="label">Robustness</span>
+                            <span class="value text-amber">{{ top.component_scores.robustness }}</span>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="metric-pill text-center">
+                            <span class="label">Speed</span>
+                            <span class="value text-cyan">{{ top.component_scores.speed }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Embed CTA Buttons -->
+                <div class="d-flex flex-wrap gap-2 pt-2 border-top border-secondary-subtle">
+                    <form action="{{ url_for('embed_action') }}" method="POST" class="d-inline">
+                        <input type="hidden" name="image_path" value="{{ result.image_path }}">
+                        <input type="hidden" name="message_text" value="{{ form_data.message_text }}">
+                        <input type="hidden" name="password" value="{{ form_data.password or '' }}">
+                        <input type="hidden" name="method_code" value="{{ top.method_code }}">
+                        <button type="submit" class="btn btn-cyan btn-sm px-3 fw-bold">
+                            <i class="bi bi-box-arrow-in-down me-1"></i> Embed with Recommended ({{ top.method_name }})
+                        </button>
+                    </form>
+
+                    <a href="{{ url_for('download_report_pdf', report_id=result.report_id) }}" class="btn btn-sm btn-outline-light">
+                        <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Download PDF Forensic Report
+                    </a>
+                </div>
+            </div>
+
+            <!-- Image Diagnostics & Visual Feature Maps -->
+            <div class="cyber-card p-4 mb-4">
+                <h5 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-eye-fill text-cyan"></i> Image Diagnostics & Feature Metrics
+                </h5>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="text-center p-2 rounded bg-black border border-secondary">
+                            <span class="small text-muted d-block mb-1">Cover Image Preview</span>
+                            <img src="{{ result.image_url }}" class="img-fluid rounded" style="max-height: 180px; object-fit: contain;">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-center p-2 rounded bg-black border border-secondary">
+                            <span class="small text-muted d-block mb-1">Canny Edge Density Map</span>
+                            {% if result.visual_paths and result.visual_paths.edge_map %}
+                                <img src="{{ url_for('output_file', filename=result.visual_paths.edge_map_rel) }}" class="img-fluid rounded" style="max-height: 180px; object-fit: contain;">
+                            {% else %}
+                                <div class="py-5 text-muted small">Edge map rendered</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Key Metrics Grid -->
+                <div class="row g-2 mb-3">
+                    <div class="col-4">
+                        <div class="metric-pill">
+                            <span class="label">Resolution</span>
+                            <span class="value fs-6">{{ result.image_metadata.width }}x{{ result.image_metadata.height }}</span>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="metric-pill">
+                            <span class="label">Format</span>
+                            <span class="value fs-6 text-cyan">{{ result.image_metadata.format }} ({{ 'Lossless' if result.image_metadata.is_lossless else 'Lossy' }})</span>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="metric-pill">
+                            <span class="label">File Size</span>
+                            <span class="value fs-6">{{ result.image_metadata.file_size_kb }} KB</span>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="metric-pill">
+                            <span class="label">Edge Density</span>
+                            <span class="value fs-6 text-emerald">{{ result.image_features.edge_density_pct }}%</span>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="metric-pill">
+                            <span class="label">Laplacian Var</span>
+                            <span class="value fs-6 text-violet">{{ result.image_features.texture_variance }}</span>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="metric-pill">
+                            <span class="label">Shannon Entropy</span>
+                            <span class="value fs-6 text-amber">{{ result.image_features.overall_entropy }} bits</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RGB Histogram Chart -->
+                <div class="mt-3">
+                    <h6 class="fw-semibold text-light small mb-2">RGB & Luminance Histogram Distribution</h6>
+                    <div style="height: 160px;">
+                        <canvas id="histogramChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Multi-Method Comparison & Radar Chart -->
+            <div class="cyber-card p-4 mb-4">
+                <h5 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-table text-cyan"></i> Multi-Criteria Method Comparison
+                </h5>
+
+                <!-- Table -->
+                <div class="table-responsive mb-3">
+                    <table class="table cyber-table align-middle small mb-0">
+                        <thead>
+                            <tr>
+                                <th>Method</th>
+                                <th>Usable Capacity</th>
+                                <th>Detectability</th>
+                                <th>Quality</th>
+                                <th>Composite</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for m in result.ranked_methods %}
+                                <tr {% if loop.first %}class="table-active border-cyan"{% endif %}>
+                                    <td class="fw-semibold text-light">
+                                        {% if loop.first %}<i class="bi bi-star-fill text-warning me-1"></i>{% endif %}
+                                        {{ m.method_name }}
+                                    </td>
+                                    <td class="cyber-mono">{{ m.usable_capacity_bytes|string }} B</td>
+                                    <td>
+                                        <span class="badge {% if m.component_scores.detectability > 75 %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">
+                                            {{ m.component_scores.detectability }}/100
+                                        </span>
+                                    </td>
+                                    <td class="cyber-mono text-emerald">{{ m.component_scores.quality }}</td>
+                                    <td class="cyber-mono fw-bold text-cyan">{{ m.composite_score }}</td>
+                                    <td>
+                                        <form action="{{ url_for('embed_action') }}" method="POST" class="d-inline">
+                                            <input type="hidden" name="image_path" value="{{ result.image_path }}">
+                                            <input type="hidden" name="message_text" value="{{ form_data.message_text }}">
+                                            <input type="hidden" name="secret_file_path" value="{{ result.secret_file_path or form_data.secret_file_path or '' }}">
+                                            <input type="hidden" name="password" value="{{ form_data.password or '' }}">
+                                            <input type="hidden" name="method_code" value="{{ m.method_code }}">
+                                            <button type="submit" class="btn btn-xs btn-outline-cyan">Embed</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+
+                            <!-- Excluded methods -->
+                            {% for exc in result.excluded_methods %}
+                                <tr class="opacity-50">
+                                    <td class="text-muted"><i class="bi bi-slash-circle me-1 text-danger"></i> {{ exc.method_name }}</td>
+                                    <td class="cyber-mono text-muted">{{ exc.usable_capacity_bytes }} B</td>
+                                    <td colspan="3" class="text-danger small">{{ exc.reasons|join(', ') }}</td>
+                                    <td><span class="badge bg-secondary">Excluded</span></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Radar Comparison Chart -->
+                <div style="height: 260px;">
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Explainable AI (XAI) Deep Dive -->
+            <div class="cyber-card p-4 mb-4">
+                <h5 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-chat-quote-fill text-cyan"></i> Explainable AI (XAI) Recommendation Rationale
+                </h5>
+
+                <div class="mb-3">
+                    <h6 class="text-light small fw-bold mb-1">1. User Priority Alignment</h6>
+                    <p class="text-muted small mb-0">{{ result.explanation.user_priority_alignment }}</p>
+                </div>
+
+                <div class="mb-3">
+                    <h6 class="text-light small fw-bold mb-1">2. Image Characteristics Supporting Recommendation</h6>
+                    <ul class="text-muted small ps-3 mb-0">
+                        {% for inf in result.explanation.image_influences %}
+                            <li>{{ inf }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+                <div class="mb-3">
+                    <h6 class="text-light small fw-bold mb-1">3. Limitations & Inherent Risks</h6>
+                    <div class="alert alert-warning p-2 small mb-0 bg-dark border-warning-subtle text-warning-emphasis">
+                        <i class="bi bi-shield-exclamation me-1"></i> {{ result.explanation.limitations_and_risks }}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <h6 class="text-light small fw-bold mb-1">4. Why Alternatives Ranked Lower</h6>
+                    <ul class="text-muted small ps-3 mb-0">
+                        {% for alt in result.explanation.alternatives_comparison %}
+                            <li><b>{{ alt.method_name }}:</b> {{ alt.explanation }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+                <div class="text-muted small border-top border-secondary-subtle pt-2 fst-italic">
+                    <i class="bi bi-info-circle me-1"></i> {{ result.explanation.uncertainty_note }}
+                </div>
+            </div>
+
+            <!-- Machine Learning Model Prediction Panel -->
+            {% if result.ml_prediction and result.ml_prediction.ml_active %}
+                <div class="cyber-card p-4 mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold text-white mb-0 d-flex align-items-center gap-2">
+                            <i class="bi bi-cpu text-violet"></i> Machine Learning Independent Prediction
+                        </h5>
+                        <span class="badge bg-violet text-white">Random Forest (Accuracy: {{ (result.ml_prediction.model_accuracy * 100)|round(1) }}%)</span>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <div class="metric-pill">
+                                <span class="label">ML Predicted Method</span>
+                                <span class="value text-violet text-uppercase">{{ result.ml_prediction.predicted_method_code }}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="metric-pill">
+                                <span class="label">Predicted PSNR</span>
+                                <span class="value text-emerald">{{ result.ml_prediction.predicted_psnr_db }} dB</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-semibold text-light small mb-1">Model Feature Importances</h6>
+                    <div class="row g-2">
+                        {% for f_name, f_val in result.ml_prediction.feature_importances.items() %}
+                            <div class="col-6 col-md-4">
+                                <div class="small text-muted d-flex justify-content-between">
+                                    <span>{{ f_name }}</span>
+                                    <span class="cyber-mono text-cyan">{{ (f_val * 100)|round(1) }}%</span>
+                                </div>
+                                <div class="progress progress-cyber mt-1" style="height: 4px;">
+                                    <div class="progress-bar" style="width: {{ f_val * 100 }}%"></div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+        {% else %}
+            <!-- Initial Empty State Placeholder -->
+            <div class="cyber-card p-5 text-center h-100 d-flex flex-column justify-content-center align-items-center">
+                <i class="bi bi-diagram-3 display-1 text-cyan opacity-25 mb-3"></i>
+                <h4 class="fw-bold text-white mb-2">Awaiting Image & Parameters</h4>
+                <p class="text-muted small max-w-md mb-4" style="max-width: 420px;">
+                    Upload a cover image and enter your secret message on the left, then click "Run Image Analysis" to view 
+                    multi-spectral diagnostics, ranked algorithms, explainable AI rationales, and ML predictions.
+                </p>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-cyan select-sample-btn" data-sample="sample_natural_texture" data-url="{{ url_for('uploaded_sample', filename='sample_natural_texture.png') }}">
+                        <i class="bi bi-magic me-1"></i> Try Instant Sample Image
+                    </button>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if result %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Render Histogram
+    const hist = {{ result.histogram_data|tojson }};
+    if (hist && window.renderHistogramChart) {
+        window.renderHistogramChart('histogramChart', hist.labels, hist.red, hist.green, hist.blue, hist.gray);
+    }
+
+    // 2. Render Radar
+    const methods = {{ result.ranked_methods|tojson }};
+    if (methods && window.renderRadarComparisonChart) {
+        window.renderRadarComparisonChart('radarChart', methods);
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

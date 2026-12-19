@@ -1,0 +1,399 @@
+{% extends "base.html" %}
+
+{% block title %}10×20 Comparative Evaluation Matrix — StegoSmart AI{% endblock %}
+
+{% block head %}
+<style>
+.metric-group-1 { color: #22d3ee; border-left: 3px solid #22d3ee; }
+.metric-group-2 { color: #a78bfa; border-left: 3px solid #a78bfa; }
+.metric-group-3 { color: #fb923c; border-left: 3px solid #fb923c; }
+.metric-group-4 { color: #4ade80; border-left: 3px solid #4ade80; }
+.metric-group-5 { color: #f87171; border-left: 3px solid #f87171; }
+.matrix-cell { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; white-space: nowrap; }
+.method-badge { font-size: 0.7rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+.table-sticky-col { position: sticky; left: 0; background: #0f172a; z-index: 5; }
+.table-sticky-col2 { position: sticky; left: 48px; background: #0f172a; z-index: 4; }
+.table-sticky-col3 { position: sticky; left: 180px; background: #0f172a; z-index: 3; border-right: 1px solid #334155; }
+.group-header { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.metric-tooltip { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.eval-loading { display: none; }
+.val-good { color: #4ade80; }
+.val-warn { color: #fb923c; }
+.val-bad  { color: #f87171; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="cyber-card cyber-card-glow p-4 position-relative overflow-hidden">
+      <div class="row align-items-center">
+        <div class="col-lg-8">
+          <span class="badge cyber-badge-ai mb-2 px-3 py-1">ACADEMIC EVALUATION FRAMEWORK</span>
+          <h1 class="display-7 fw-bold text-white mb-2">
+            10 × 20 Comparative Evaluation Matrix
+          </h1>
+          <p class="text-secondary fs-6 mb-3">
+            Experimentally measures all <strong class="text-cyan">20 evaluation metrics</strong> across all
+            <strong class="text-violet">10 steganography methods (M1–M10)</strong> on a common dataset of cover images.
+            Metrics are organized into 5 groups: Visual Fidelity, Capacity &amp; Recovery, Computational Cost,
+            Robustness, and Steganalysis Detectability.
+          </p>
+          <div class="d-flex flex-wrap gap-2 small">
+            <span class="badge bg-cyan-subtle text-cyan border border-cyan px-2 py-1">Group 1: Visual Fidelity (MSE / PSNR / SSIM)</span>
+            <span class="badge bg-violet-subtle text-violet border border-violet px-2 py-1">Group 2: Capacity &amp; Recovery (4–8)</span>
+            <span class="badge" style="background:rgba(251,146,60,.15); color:#fb923c; border:1px solid #fb923c;">Group 3: Computational Cost (9–12)</span>
+            <span class="badge bg-success-subtle text-success border border-success px-2 py-1">Group 4: Robustness (13–16)</span>
+            <span class="badge bg-danger-subtle text-danger border border-danger px-2 py-1">Group 5: Steganalysis (17–20)</span>
+          </div>
+        </div>
+        <div class="col-lg-4 d-none d-lg-flex justify-content-center align-items-center">
+          <div class="text-center">
+            <div class="display-1 text-violet opacity-30">
+              <i class="bi bi-grid-3x3-gap-fill"></i>
+            </div>
+            <small class="text-muted d-block">10 Methods × 20 Metrics</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Control Panel + Method Overview -->
+<div class="row g-4 mb-4">
+  <!-- Experiment Config -->
+  <div class="col-lg-5">
+    <div class="cyber-card p-4 h-100">
+      <h5 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+        <i class="bi bi-sliders text-cyan"></i> Experiment Configuration
+      </h5>
+      <form action="{{ url_for('evaluate_action') }}" method="POST" id="evalForm">
+        <div class="mb-3">
+          <label class="form-label text-light small fw-semibold">Cover Image Dataset</label>
+          <select name="eval_sample" class="form-select bg-dark text-light border-secondary">
+            <option value="sample_natural_texture.png" selected>Natural Texture (512×512) — Foliage + mountains</option>
+            <option value="sample_smooth_gradient.png">Smooth Gradient (512×512) — Low edge density</option>
+            <option value="sample_geometric_edges.png">Geometric Edges (512×512) — High edge density</option>
+            <option value="sample_high_entropy.png">High Entropy Noise (512×512) — Complex stochastic</option>
+          </select>
+        </div>
+        <div class="mb-4">
+          <label class="form-label text-light small fw-semibold">Test Payload Size</label>
+          <select name="payload_size_bytes" class="form-select bg-dark text-light border-secondary">
+            <option value="64">64 bytes (tiny)</option>
+            <option value="128" selected>128 bytes (standard short message)</option>
+            <option value="256">256 bytes (paragraph)</option>
+            <option value="800">800 bytes (JSON / JSON-compact)</option>
+          </select>
+          <div class="form-text text-muted">Same payload is embedded in all 10 methods for fair comparison.</div>
+        </div>
+        <button type="submit" class="btn btn-cyan w-100 py-2 fw-bold" id="evalBtn" onclick="showLoading()">
+          <i class="bi bi-play-fill me-1"></i> Run 10 × 20 Evaluation Suite
+        </button>
+        <div class="eval-loading mt-3 text-center" id="loadingDiv">
+          <div class="spinner-border text-cyan spinner-border-sm me-2"></div>
+          <small class="text-muted">Running experiments… M1 → M10 across 20 metrics. This may take 10–30 seconds.</small>
+        </div>
+      </form>
+
+      {% if matrix_data %}
+      <hr class="border-secondary mt-3">
+      <form action="{{ url_for('evaluate_download_csv') }}" method="POST" class="mt-3">
+        <input type="hidden" name="eval_sample" value="{{ request.form.get('eval_sample', 'sample_natural_texture.png') }}">
+        <input type="hidden" name="payload_size_bytes" value="{{ request.form.get('payload_size_bytes', '128') }}">
+        <button type="submit" class="btn btn-outline-secondary w-100 py-2 fw-bold">
+          <i class="bi bi-download me-1"></i> Download 10×20 Matrix as CSV
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 10 Methods Reference Table -->
+  <div class="col-lg-7">
+    <div class="cyber-card p-4 h-100">
+      <h5 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+        <i class="bi bi-layers-fill text-violet"></i> Ten Methods Reference (M1–M10)
+      </h5>
+      <div class="table-responsive">
+        <table class="table cyber-table align-middle small mb-0">
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Method</th>
+              <th>Category</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for spec in ten_methods %}
+            <tr>
+              <td><span class="badge bg-dark border border-secondary cyber-mono">{{ spec.num }}</span></td>
+              <td class="fw-semibold text-light">{{ spec.name }}</td>
+              <td>
+                {% if 'Spatial' in spec.category %}
+                  <span class="badge bg-cyan-subtle text-cyan border border-cyan" style="font-size:.65rem;">{{ spec.category }}</span>
+                {% elif 'Transform' in spec.category %}
+                  <span class="badge bg-violet-subtle text-violet border border-violet" style="font-size:.65rem;">{{ spec.category }}</span>
+                {% elif 'matrix' in spec.category %}
+                  <span class="badge" style="background:rgba(251,146,60,.15);color:#fb923c;border:1px solid #fb923c;font-size:.65rem;">{{ spec.category }}</span>
+                {% else %}
+                  <span class="badge bg-success-subtle text-success border border-success" style="font-size:.65rem;">{{ spec.category }}</span>
+                {% endif %}
+              </td>
+              <td class="text-muted" style="font-size:.7rem;">{{ spec.description }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 20 Metrics Reference -->
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="cyber-card p-4">
+      <h5 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+        <i class="bi bi-list-check text-emerald"></i> Twenty Evaluation Metrics Reference
+      </h5>
+      <div class="row g-3">
+        {% for group_id, group_name, group_color in [
+          (1, 'Visual Fidelity', 'cyan'),
+          (2, 'Capacity & Recovery', 'violet'),
+          (3, 'Computational Cost', 'orange'),
+          (4, 'Robustness', 'emerald'),
+          (5, 'Steganalysis Detectability', 'rose')
+        ] %}
+        <div class="col-lg">
+          <div class="border border-secondary rounded p-3 h-100" style="background: rgba(255,255,255,.02);">
+            <div class="group-header text-{{ group_color }} mb-2 fw-bold">
+              <i class="bi bi-bookmark-fill me-1"></i> Group {{ group_id }}: {{ group_name }}
+            </div>
+            {% for m in metrics_spec if m.group_id == group_id %}
+            <div class="mb-1">
+              <span class="badge bg-dark border border-secondary cyber-mono me-1" style="font-size:.65rem;">{{ m.id }}</span>
+              <span class="small text-light metric-tooltip" title="{{ m.interpretation }} | {{ m.formula_plain }}">
+                {{ m.name }}
+              </span>
+              <small class="text-muted"> ({{ m.unit }})</small>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Full 10×20 Results Matrix -->
+{% if matrix_data %}
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="cyber-card p-4">
+      <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+        <div>
+          <h5 class="fw-bold text-white mb-1 d-flex align-items-center gap-2">
+            <i class="bi bi-table text-cyan"></i> Experimentally Measured 10 × 20 Matrix
+          </h5>
+          <small class="text-muted">
+            Cover: <span class="text-light cyber-mono">{{ benchmark_image }}</span> &nbsp;|&nbsp;
+            Payload: <span class="text-light cyber-mono">{{ matrix_data.payload_size_bytes }} bytes</span> &nbsp;|&nbsp;
+            Timestamp: <span class="text-light cyber-mono">{{ matrix_data.timestamp }}</span>
+          </small>
+        </div>
+        <span class="badge bg-success-subtle text-success border border-success">
+          <i class="bi bi-check2-circle me-1"></i> Experimentally Measured
+        </span>
+      </div>
+
+      <!-- Group 1: Visual Fidelity -->
+      <h6 class="fw-semibold text-cyan mb-2 mt-4"><i class="bi bi-eye-fill me-1"></i> Group 1: Visual Fidelity Metrics</h6>
+      <div class="table-responsive mb-4">
+        <table class="table cyber-table align-middle small">
+          <thead>
+            <tr>
+              <th class="table-sticky-col">No.</th>
+              <th class="table-sticky-col2">Method</th>
+              <th class="table-sticky-col3">Category</th>
+              <th>MSE ↓</th>
+              <th>PSNR (dB) ↑</th>
+              <th>SSIM ↑</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in matrix_data.matrix_rows %}
+            <tr>
+              <td class="table-sticky-col"><span class="badge bg-dark border border-secondary cyber-mono">{{ row.method_num }}</span></td>
+              <td class="table-sticky-col2 fw-bold text-light" style="min-width:155px;">{{ row.method_name }}</td>
+              <td class="table-sticky-col3 text-muted" style="min-width:130px; font-size:.7rem;">{{ row.category }}</td>
+              <td class="matrix-cell {% if row.mse < 0.01 %}val-good{% elif row.mse < 1.0 %}val-warn{% else %}val-bad{% endif %}">{{ row.mse }}</td>
+              <td class="matrix-cell {% if row.psnr > 60 %}val-good{% elif row.psnr > 40 %}val-warn{% else %}val-bad{% endif %}">{{ row.psnr }}</td>
+              <td class="matrix-cell {% if row.ssim > 0.999 %}val-good{% elif row.ssim > 0.99 %}val-warn{% else %}val-bad{% endif %}">{{ row.ssim }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Group 2: Capacity & Recovery -->
+      <h6 class="fw-semibold text-violet mb-2 mt-3"><i class="bi bi-archive-fill me-1"></i> Group 2: Capacity &amp; Recovery Metrics</h6>
+      <div class="table-responsive mb-4">
+        <table class="table cyber-table align-middle small">
+          <thead>
+            <tr>
+              <th class="table-sticky-col">No.</th>
+              <th class="table-sticky-col2">Method</th>
+              <th>Payload Capacity (bits) ↑</th>
+              <th>Embedding Rate (bpp)</th>
+              <th>Extraction Accuracy (%) ↑</th>
+              <th>BER ↓</th>
+              <th>Exact Recovery (%) ↑</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in matrix_data.matrix_rows %}
+            <tr>
+              <td class="table-sticky-col"><span class="badge bg-dark border border-secondary cyber-mono">{{ row.method_num }}</span></td>
+              <td class="table-sticky-col2 fw-bold text-light" style="min-width:155px;">{{ row.method_name }}</td>
+              <td class="matrix-cell text-cyan">{{ "{:,}".format(row.payload_capacity) }}</td>
+              <td class="matrix-cell">{{ row.embedding_rate }}</td>
+              <td class="matrix-cell {% if row.extraction_accuracy >= 99.9 %}val-good{% elif row.extraction_accuracy > 90 %}val-warn{% else %}val-bad{% endif %}">{{ row.extraction_accuracy }}%</td>
+              <td class="matrix-cell {% if row.ber == 0 %}val-good{% elif row.ber < 0.01 %}val-warn{% else %}val-bad{% endif %}">{{ row.ber }}</td>
+              <td class="matrix-cell">
+                {% if row.exact_recovery == 100.0 %}
+                  <span class="badge bg-success-subtle text-success"><i class="bi bi-check2 me-1"></i>100%</span>
+                {% else %}
+                  <span class="badge bg-danger-subtle text-danger">{{ row.exact_recovery }}%</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Group 3: Computational Cost -->
+      <h6 class="fw-semibold mb-2 mt-3" style="color:#fb923c;"><i class="bi bi-cpu me-1"></i> Group 3: Computational &amp; Storage Cost Metrics</h6>
+      <div class="table-responsive mb-4">
+        <table class="table cyber-table align-middle small">
+          <thead>
+            <tr>
+              <th class="table-sticky-col">No.</th>
+              <th class="table-sticky-col2">Method</th>
+              <th>Embed Time (ms) ↓</th>
+              <th>Extract Time (ms) ↓</th>
+              <th>Memory (MB) ↓</th>
+              <th>File-size Overhead (%) ↓</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in matrix_data.matrix_rows %}
+            <tr>
+              <td class="table-sticky-col"><span class="badge bg-dark border border-secondary cyber-mono">{{ row.method_num }}</span></td>
+              <td class="table-sticky-col2 fw-bold text-light" style="min-width:155px;">{{ row.method_name }}</td>
+              <td class="matrix-cell {% if row.embed_time < 30 %}val-good{% elif row.embed_time < 100 %}val-warn{% else %}val-bad{% endif %}">{{ row.embed_time }} ms</td>
+              <td class="matrix-cell {% if row.extract_time < 30 %}val-good{% elif row.extract_time < 100 %}val-warn{% else %}val-bad{% endif %}">{{ row.extract_time }} ms</td>
+              <td class="matrix-cell">{{ row.memory_consumption }} MB</td>
+              <td class="matrix-cell {% if row.filesize_overhead|abs < 5 %}val-good{% elif row.filesize_overhead|abs < 20 %}val-warn{% else %}val-bad{% endif %}">{{ row.filesize_overhead }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Group 4: Robustness -->
+      <h6 class="fw-semibold text-success mb-2 mt-3"><i class="bi bi-shield-fill-check me-1"></i> Group 4: Robustness to Image Transformations</h6>
+      <div class="table-responsive mb-4">
+        <table class="table cyber-table align-middle small">
+          <thead>
+            <tr>
+              <th class="table-sticky-col">No.</th>
+              <th class="table-sticky-col2">Method</th>
+              <th>Rob. JPEG Q90 ↑</th>
+              <th>Rob. Resize 90% ↑</th>
+              <th>Rob. Noise σ=1 ↑</th>
+              <th>Rob. Crop 5% ↑</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in matrix_data.matrix_rows %}
+            <tr>
+              <td class="table-sticky-col"><span class="badge bg-dark border border-secondary cyber-mono">{{ row.method_num }}</span></td>
+              <td class="table-sticky-col2 fw-bold text-light" style="min-width:155px;">{{ row.method_name }}</td>
+              {% for rob_val in [row.rob_jpeg, row.rob_resize, row.rob_noise, row.rob_cropping] %}
+              <td class="matrix-cell {% if rob_val >= 80 %}val-good{% elif rob_val >= 50 %}val-warn{% else %}val-bad{% endif %}">{{ rob_val }}%</td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Group 5: Steganalysis -->
+      <h6 class="fw-semibold text-danger mb-2 mt-3"><i class="bi bi-binoculars-fill me-1"></i> Group 5: Steganalysis Detectability Metrics</h6>
+      <div class="table-responsive mb-4">
+        <table class="table cyber-table align-middle small">
+          <thead>
+            <tr>
+              <th class="table-sticky-col">No.</th>
+              <th class="table-sticky-col2">Method</th>
+              <th>Detection Rate (%) ↓</th>
+              <th>False-Positive Rate (%) ↓</th>
+              <th>F1-Score</th>
+              <th>ROC-AUC ↓</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in matrix_data.matrix_rows %}
+            <tr>
+              <td class="table-sticky-col"><span class="badge bg-dark border border-secondary cyber-mono">{{ row.method_num }}</span></td>
+              <td class="table-sticky-col2 fw-bold text-light" style="min-width:155px;">{{ row.method_name }}</td>
+              <td class="matrix-cell {% if row.steg_detection_rate < 30 %}val-good{% elif row.steg_detection_rate < 60 %}val-warn{% else %}val-bad{% endif %}">{{ row.steg_detection_rate }}%</td>
+              <td class="matrix-cell {% if row.false_positive_rate < 10 %}val-good{% elif row.false_positive_rate < 30 %}val-warn{% else %}val-bad{% endif %}">{{ row.false_positive_rate }}%</td>
+              <td class="matrix-cell {% if row.steg_f1 < 0.4 %}val-good{% elif row.steg_f1 < 0.7 %}val-warn{% else %}val-bad{% endif %}">{{ row.steg_f1 }}</td>
+              <td class="matrix-cell {% if row.roc_auc < 0.6 %}val-good{% elif row.roc_auc < 0.75 %}val-warn{% else %}val-bad{% endif %}">{{ row.roc_auc }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Metric Legend -->
+      <div class="alert alert-dark border border-secondary mt-3 mb-0 small">
+        <i class="bi bi-info-circle me-1 text-cyan"></i>
+        <strong>Interpretation:</strong>
+        <span class="val-good fw-bold">Green</span> = preferred/optimal range &nbsp;|&nbsp;
+        <span class="val-warn fw-bold">Orange</span> = moderate/acceptable &nbsp;|&nbsp;
+        <span class="val-bad fw-bold">Red</span> = suboptimal or detectable &nbsp;|&nbsp;
+        For metrics 17–20, ↓ direction is <em>from the embedder's perspective</em> (lower = better evasion).
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showLoading() {
+    document.getElementById('evalBtn').disabled = true;
+    document.getElementById('evalBtn').innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Running...';
+    document.getElementById('loadingDiv').style.display = 'block';
+}
+// Tooltips for metrics
+document.addEventListener('DOMContentLoaded', function() {
+    var tooltipElems = document.querySelectorAll('.metric-tooltip');
+    tooltipElems.forEach(function(el) {
+        el.addEventListener('click', function() {
+            var t = el.getAttribute('title');
+            if (t) alert(t);
+        });
+    });
+});
+</script>
+{% endblock %}

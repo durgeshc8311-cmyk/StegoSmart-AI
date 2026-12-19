@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Steganalysis Forensic Inspector — StegoSmart AI{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="cyber-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <span class="badge bg-secondary-subtle text-cyan border border-cyan-subtle mb-1">DIGITAL IMAGE FORENSICS</span>
+                    <h2 class="display-7 fw-bold text-white mb-1">Steganalysis & Suspicious Pattern Detector</h2>
+                    <p class="text-muted small mb-0">
+                        Evaluates image channels against Chi-Square Pairs of Values (PoVs), Regular/Singular (RS) block smoothness, 
+                        and Bit-Plane 0 structural randomness.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Upload Form -->
+    <div class="col-lg-4">
+        <div class="cyber-card p-4 sticky-top" style="top: 85px;">
+            <h5 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-search text-cyan"></i> Inspect Image
+            </h5>
+            <form action="{{ url_for('inspector_action') }}" method="POST" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label class="form-label text-light small fw-semibold">Target Image</label>
+                    <div class="dropzone-container" data-preview-target="inspectPreview">
+                        <i class="bi bi-shield-check dropzone-icon"></i>
+                        <h6 class="fw-semibold text-light mb-1">Upload Image for Forensics</h6>
+                        <span class="dropzone-filename badge bg-cyan text-dark d-none"></span>
+                        <input type="file" name="inspect_file" class="d-none" accept=".png,.bmp,.jpg,.jpeg">
+                    </div>
+                    <img id="inspectPreview" class="img-fluid rounded mt-2 border border-secondary d-none" style="max-height: 160px; object-fit: contain; width: 100%;">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label text-muted small">Or test sample image:</label>
+                    <div class="d-flex flex-column gap-1">
+                        <button type="submit" name="sample_name" value="sample_smooth_gradient" class="btn btn-xs btn-outline-secondary text-start">
+                            <i class="bi bi-palette me-1"></i> Clean Smooth Gradient
+                        </button>
+                        <button type="submit" name="sample_name" value="sample_natural_texture" class="btn btn-xs btn-outline-secondary text-start">
+                            <i class="bi bi-image me-1"></i> Clean Natural Texture
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-cyan w-100 py-2 fw-bold">
+                    <i class="bi bi-lightning-charge-fill me-1"></i> Run Steganalysis Battery
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Forensics Results Column -->
+    <div class="col-lg-8">
+        {% if steg_result %}
+            <!-- Overall Verdict Banner -->
+            <div class="cyber-card p-4 mb-4 {% if steg_result.overall_status == 'SUSPICIOUS' %}border-danger bg-danger-subtle bg-opacity-10{% elif steg_result.overall_status == 'CLEAN / BENIGN' %}border-success bg-success-subtle bg-opacity-10{% else %}border-warning bg-warning-subtle bg-opacity-10{% endif %}">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <span class="badge {% if steg_result.overall_status == 'SUSPICIOUS' %}bg-danger text-white{% elif steg_result.overall_status == 'CLEAN / BENIGN' %}bg-success text-white{% else %}bg-warning text-dark{% endif %} px-3 py-1 mb-1">
+                            {{ steg_result.overall_status }}
+                        </span>
+                        <h4 class="fw-bold text-white mb-1">Forensic Statistical Assessment</h4>
+                        <p class="text-light small mb-0">{{ steg_result.summary }}</p>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-dark border border-secondary text-light cyber-mono fs-6">
+                            Flags: {{ steg_result.suspicion_flags }} / 5
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1. Chi-Square Attack on Pairs of Values (PoVs) -->
+            <div class="cyber-card p-4 mb-4">
+                <h5 class="fw-bold text-white mb-2 d-flex align-items-center gap-2">
+                    <i class="bi bi-graph-down text-cyan"></i> Chi-Square PoV Equalization Test
+                </h5>
+                <p class="text-muted small mb-3">
+                    Evaluates artificial frequency equalization across adjacent pixel values (2k and 2k+1) typical of spatial LSB modification.
+                </p>
+
+                <div class="table-responsive">
+                    <table class="table cyber-table align-middle small mb-0">
+                        <thead>
+                            <tr>
+                                <th>Channel</th>
+                                <th>Chi² Statistic</th>
+                                <th>Degrees of Freedom</th>
+                                <th>p-Value</th>
+                                <th>Estimated Stego Prob.</th>
+                                <th>Indicator</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ch_name, ch_data in steg_result.chi_square.items() %}
+                                <tr>
+                                    <td class="fw-bold text-capitalize text-light">{{ ch_name }}</td>
+                                    <td class="cyber-mono">{{ ch_data.chi2_statistic }}</td>
+                                    <td class="cyber-mono">{{ ch_data.degrees_of_freedom }}</td>
+                                    <td class="cyber-mono">{{ ch_data.p_value }}</td>
+                                    <td class="cyber-mono fw-bold {% if ch_data.stego_probability > 0.85 %}text-danger{% else %}text-emerald{% endif %}">
+                                        {{ (ch_data.stego_probability * 100)|round(1) }}%
+                                    </td>
+                                    <td>
+                                        {% if ch_data.is_suspicious %}
+                                            <span class="badge bg-danger">Suspicious PoVs</span>
+                                        {% else %}
+                                            <span class="badge bg-success-subtle text-success">Normal</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 2. Regular / Singular (RS) Steganalysis -->
+            <div class="cyber-card p-4 mb-4">
+                <h5 class="fw-bold text-white mb-2 d-flex align-items-center gap-2">
+                    <i class="bi bi-pie-chart-fill text-violet"></i> Regular/Singular (RS) Steganalysis (Fridrich et al.)
+                </h5>
+                <p class="text-muted small mb-3">
+                    Measures relative shift between regular ($R$) and singular ($S$) block smoothness under positive and negative flipping masks.
+                </p>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-3">
+                        <div class="metric-pill text-center">
+                            <span class="label">R_M (Mask +M)</span>
+                            <span class="value fs-6 cyber-mono">{{ steg_result.rs_steganalysis.r_m }}</span>
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="metric-pill text-center">
+                            <span class="label">S_M (Mask +M)</span>
+                            <span class="value fs-6 cyber-mono">{{ steg_result.rs_steganalysis.s_m }}</span>
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="metric-pill text-center">
+                            <span class="label">R_-M (Mask -M)</span>
+                            <span class="value fs-6 cyber-mono">{{ steg_result.rs_steganalysis.r_minus_m }}</span>
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="metric-pill text-center">
+                            <span class="label">S_-M (Mask -M)</span>
+                            <span class="value fs-6 cyber-mono">{{ steg_result.rs_steganalysis.s_minus_m }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="explanation-box">
+                    <div class="small fw-semibold text-light mb-1">
+                        Estimated Spatial LSB Embedding Rate: 
+                        <span class="cyber-mono text-cyan">{{ (steg_result.rs_steganalysis.estimated_embedding_rate * 100)|round(1) }}%</span>
+                    </div>
+                    <p class="text-muted small mb-0">{{ steg_result.rs_steganalysis.interpretation }}</p>
+                </div>
+            </div>
+
+            <!-- 3. Bit-Plane 0 LSB Inspection (if generated) -->
+            {% if bitplane_result %}
+                <div class="cyber-card p-4 mb-4">
+                    <h5 class="fw-bold text-white mb-2 d-flex align-items-center gap-2">
+                        <i class="bi bi-grid-3x3 text-cyan"></i> Visual Bit-Plane 0 (LSB) Noise Inspection
+                    </h5>
+                    <p class="text-muted small mb-3">
+                        Natural images maintain subtle structural contours in Bit-Plane 0; random LSB embedding appears as pure uncorrelated static.
+                    </p>
+                    <div class="row g-3">
+                        <div class="col-md-6 text-center">
+                            <span class="text-muted small d-block mb-1">Bit-Plane 0 (LSB)</span>
+                            <img src="{{ url_for('output_file', filename=bitplane_result.lsb_rel) }}" class="img-fluid rounded border border-secondary" style="max-height: 220px; width: 100%; object-fit: contain;">
+                            <span class="text-muted small cyber-mono d-block mt-1">Randomness Score: {{ bitplane_result.lsb_randomness_score }}</span>
+                        </div>
+                        <div class="col-md-6 text-center">
+                            <span class="text-muted small d-block mb-1">Bit-Plane 7 (MSB)</span>
+                            <img src="{{ url_for('output_file', filename=bitplane_result.msb_rel) }}" class="img-fluid rounded border border-secondary" style="max-height: 220px; width: 100%; object-fit: contain;">
+                            <span class="text-muted small cyber-mono d-block mt-1">Primary Image Structure</span>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Scientific Disclaimer Box -->
+            <div class="alert alert-secondary bg-dark border-secondary p-3 small text-muted mb-0">
+                <i class="bi bi-info-circle-fill text-cyan me-1"></i>
+                {{ steg_result.scientific_disclaimer }}
+            </div>
+
+        {% else %}
+            <!-- Empty State -->
+            <div class="cyber-card p-5 text-center h-100 d-flex flex-column justify-content-center align-items-center">
+                <i class="bi bi-fingerprint display-1 text-cyan opacity-25 mb-3"></i>
+                <h4 class="fw-bold text-white mb-2">Steganalysis Ready</h4>
+                <p class="text-muted small max-w-md mb-0" style="max-width: 420px;">
+                    Upload any suspected image to run Chi-Square PoV tests, Regular/Singular (RS) embedding rate analysis, 
+                    and Bit-Plane 0 visual noise decomposition.
+                </p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
