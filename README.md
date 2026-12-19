@@ -273,3 +273,6 @@ http://127.0.0.1:5000
 
 ## 8. License & Academic Attribution
 Developed for educational, cybersecurity, and digital forensics research. Built with Python, Flask, Pillow, NumPy, SciPy, PyWavelets, OpenCV, Scikit-Learn, and ReportLab.
+
+
+Made by Durgesh Chaudhari
